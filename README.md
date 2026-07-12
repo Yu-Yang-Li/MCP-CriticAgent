@@ -81,6 +81,36 @@ uv run python -m src.main list-tools --limit 10
 uv run python -m src.main list-tools --search "github"
 ```
 
+## 🎁 作为 Skill 使用（推荐）
+
+本仓库自带两个 Agent Skill（`skills/` 目录），装进 Codex / Claude Code 等宿主 agent 即可使用，无需任何 API key——宿主 agent 就是模型：
+
+- **`skills/skill-criticagent`**：评估 Agent Skill（三维：规范合规+安全扫描 / with-without 行为增益 / 触发准确性），附带确定性评分脚本；
+- **`skills/mcp-criticagent`**：评估 MCP 服务器/工具（三层：部署与协议 / AI 智能测试 / 仓库健康分）。
+
+两个 skill 自带 evals 与触发 query 集，且持续通过本仓库自己的校验器验证（狗粮回归测试）。
+
+## 🧩 Agent Skill 评估
+
+框架现已支持对 Agent Skill（`SKILL.md` 目录规范）进行静态校验和行为评估：
+
+```bash
+# 静态校验单个 skill 目录（frontmatter、name/description、引用文件存在性）
+uv run python -m src.main eval-skill <skill_dir> --strict --json
+
+# 扫描 skill 集合并输出健康汇总
+uv run python -m src.main list-skills <root> --health --strict --json
+
+# 行为评估：with_skill / without_skill 对比 + 报告，保存 JSON
+# （评估内核是确定性的；模型输出由宿主 agent 或程序化 provider 提供）
+uv run python -m src.main eval-skill <skill_dir> --run-evals `
+  --target-output "<with-skill 轮输出>" `
+  --baseline-output "<without-skill 轮输出>" `
+  --output reports/skill-report.json
+```
+
+详细说明（六维评价体系、宿主 agent 架构、`evals/evals.json` 格式、assertion 类型、触发评估）见 [docs/SKILL_EVAL_QUICKSTART.md](docs/SKILL_EVAL_QUICKSTART.md)。
+
 ### 🎛️ 默认参数说明
 
 从 v2.1.0 开始，以下功能默认启用：
