@@ -95,6 +95,82 @@ def test_grade_runs_prefix_collision_matches_longest_prompt(tmp_path):
     assert result["summary"]["skill_uplift"]["pass_rate_delta"] == 1.0
 
 
+def test_grade_runs_observes_manifest_tool_calls_and_output_files(tmp_path):
+    outputs_dir = tmp_path / "outputs"
+    outputs_dir.mkdir()
+    (outputs_dir / "report.md").write_text("verified evidence", encoding="utf-8")
+    prompt = "Read the source and write report.md"
+    skill_dir = write_skill(
+        tmp_path,
+        [
+            {
+                "id": "real",
+                "prompt": prompt,
+                "tool_assertions": [
+                    {"type": "tool-called", "name": "read_file"},
+                    {
+                        "type": "tool-arg-equals",
+                        "name": "write_file",
+                        "path": "path",
+                        "value": "report.md",
+                    },
+                ],
+                "file_assertions": [
+                    {"type": "file-exists", "path": "report.md"},
+                    {
+                        "type": "file-contains",
+                        "path": "report.md",
+                        "value": "verified evidence",
+                    },
+                ],
+            }
+        ],
+    )
+    calls = [
+        {
+            "type": "function",
+            "function": {
+                "name": "read_file",
+                "arguments": json.dumps({"path": "source.md"}),
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "write_file",
+                "arguments": json.dumps({"path": "report.md"}),
+            },
+        },
+    ]
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {
+                        "prompt": prompt,
+                        "with_skill": {
+                            "output": "done",
+                            "outputs_dir": str(outputs_dir),
+                            "tool_calls": calls,
+                        },
+                        "without_skill": {"output": "baseline"},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    completed = run_script(GRADE_RUNS, str(skill_dir), str(manifest))
+
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(completed.stdout)
+    runs = {(run["case_id"], run["mode"]): run for run in result["runs"]}
+    assert runs[("real", "with_skill")]["passed"] is True
+    assert runs[("real", "without_skill")]["passed"] is False
+
+
 def test_grade_runs_missing_evals_gives_friendly_error(tmp_path):
     skill_dir = tmp_path / "no-evals-skill"
     skill_dir.mkdir()

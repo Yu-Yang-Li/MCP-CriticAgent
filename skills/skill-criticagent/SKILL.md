@@ -45,9 +45,10 @@ uv run python -m src.main eval-skill <skill_dir> --strict --json
    having read the skill — use a fresh subagent for it (instructed not to
    read the skill's files), or run it before reading the skill body.
 
-   For each case, produce two answers (with_skill: follow the SKILL.md
-   faithfully, save produced files plus a short `transcript.txt` into a
-   per-case outputs dir), record them in a runs manifest, and grade:
+   Run each case once in each mode. Produce two answers (with_skill: follow
+   the SKILL.md faithfully), execute real reads/writes when required, save
+   produced files plus a short `transcript.txt` into an isolated per-case
+   outputs dir, record the actual tool calls, and grade:
 
 ```bash
 uv run python skills/skill-criticagent/scripts/grade_runs.py <skill_dir> <manifest.json>
@@ -55,8 +56,14 @@ uv run python skills/skill-criticagent/scripts/grade_runs.py <skill_dir> <manife
 
    Manifest: `{"runs": [{"prompt": "<exact prompt from evals.json>",
    "with_skill": {"output": "..." or "output_file": "<abs path>",
-   "outputs_dir": "<abs path>"}, "without_skill": {...}}]}`. Use absolute
-   paths (forward slashes are fine on Windows).
+   "outputs_dir": "<abs path>", "tool_calls": [<OpenAI-style calls>]},
+   "without_skill": {...}}]}`. Use absolute paths (forward slashes are fine
+   on Windows). Claimed file paths or reads/writes in answer text are not
+   evidence: require matching `file_assertions` and `tool_assertions`.
+
+   Hash source inputs and `SKILL.md` before and after the run, and archive the
+   manifest, outputs, trace, grader JSON, and hashes. Missing execution
+   evidence makes the evaluation provisional, not an install recommendation.
 
 3. **Does it trigger?** Use `<skill_dir>/evals/trigger_queries.json` if
    present; otherwise write ~8 queries yourself (half should trigger with
@@ -110,8 +117,8 @@ misleading behavior). One sentence of reasoning next to the verdict.
 
 If the user asks for a rigorous benchmark, more confidence, or wants to
 iterate on the skill: co-design eval cases with them, expand trigger queries
-to ~20, run multiple iterations per case for stability, and share the full
-JSON reports (`--output`). Do not default to any of this.
+to ~20, and share the full JSON reports (`--output`). Multiple iterations are
+optional stability evidence, not a prerequisite for a complete real run.
 
 ## Grading principles (for anything you grade yourself)
 
